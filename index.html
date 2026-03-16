@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sequence Management — Sourcing Control Tower</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+--bg:#080c16;--s1:#0f1629;--s2:#151d33;--s3:#1c2744;--border:#232f4a;
+--t1:#e8edf5;--t2:#94a3b8;--t3:#5e6e8a;
+--accent:#3b82f6;--ag:rgba(59,130,246,.12);
+--green:#22c55e;--gg:rgba(34,197,94,.1);
+--orange:#f59e0b;--og:rgba(245,158,11,.1);
+--red:#ef4444;--rg:rgba(239,68,68,.1);
+--purple:#a855f7;--pg:rgba(168,85,247,.1);
+--cyan:#06b6d4;--cg:rgba(6,182,212,.1);
+--r:10px;--rs:6px;
+--f:'DM Sans',system-ui,sans-serif;--m:'JetBrains Mono',monospace;
+}
+body{background:var(--bg);color:var(--t1);font-family:var(--f);line-height:1.5;min-height:100vh;overflow-x:hidden}
+.hdr{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;border-bottom:1px solid var(--border);background:var(--s1)}
+.hdr-l{display:flex;align-items:center;gap:12px}
+.logo{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--purple));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#fff}
+.hdr h1{font-size:17px;font-weight:700;letter-spacing:-.3px}
+.hdr .sub{font-size:11px;color:var(--t3)}
+.hdr-r{display:flex;gap:8px;align-items:center}
+.sync-tag{font-size:10px;color:var(--t3);margin-right:12px;font-family:var(--m);display:flex;align-items:center;gap:4px}
+.sync-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.btn{padding:6px 13px;border-radius:var(--rs);font-family:var(--f);font-size:11px;font-weight:600;cursor:pointer;border:none;transition:all .15s}
+.btn-g{background:var(--s2);color:var(--t2);border:1px solid var(--border)}.btn-g:hover{background:var(--s3);color:var(--t1)}
+.btn-p{background:var(--accent);color:#fff}.btn-p:hover{background:#2563eb}
+.main{padding:18px 24px;max-width:1560px;margin:0 auto}
+
+/* Alert Banner */
+.alert-bar{margin-bottom:12px}
+.alert-item{display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:var(--rs);margin-bottom:4px;font-size:11px;cursor:pointer;transition:opacity .15s}
+.alert-item:hover{opacity:.85}
+.alert-item.t1{background:var(--rg);border-left:3px solid var(--red);color:var(--red)}
+.alert-item.t2{background:var(--og);border-left:3px solid var(--orange);color:var(--orange)}
+.alert-item.t3{background:var(--ag);border-left:3px solid var(--accent);color:var(--accent)}
+.alert-tier{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;padding:1px 6px;border-radius:3px;flex-shrink:0}
+.alert-item.t1 .alert-tier{background:var(--red);color:#fff}
+.alert-item.t2 .alert-tier{background:var(--orange);color:#fff}
+.alert-item.t3 .alert-tier{background:var(--accent);color:#fff}
+.alert-msg{flex:1;font-weight:500}.alert-val{font-family:var(--m);font-weight:600;font-size:10px}
+.alert-action{font-size:9px;font-weight:600;padding:2px 8px;border-radius:3px;border:1px solid;cursor:pointer;background:transparent}
+.alert-item.t1 .alert-action{border-color:var(--red);color:var(--red)}
+.alert-item.t2 .alert-action{border-color:var(--orange);color:var(--orange)}
+.alert-item.t3 .alert-action{border-color:var(--accent);color:var(--accent)}
+.alert-dismiss{font-size:14px;cursor:pointer;opacity:.5;flex-shrink:0}.alert-dismiss:hover{opacity:1}
+
+/* Filters */
+.frow{display:flex;align-items:center;gap:14px;margin-bottom:14px;flex-wrap:wrap}
+.fg{display:flex;gap:5px;align-items:center}
+.fl{font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:.6px;font-weight:700;margin-right:2px}
+.fp{padding:4px 11px;border-radius:14px;font-size:10px;font-weight:600;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--t3);transition:all .15s;font-family:var(--f)}
+.fp:hover{border-color:var(--t2);color:var(--t2)}
+.fp.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.fp.on-g{background:var(--green);border-color:var(--green);color:#fff}
+
+/* KPI Grid */
+.kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px}
+.kc{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;position:relative;overflow:hidden;transition:border-color .2s}
+.kc:hover{border-color:var(--t3)}
+.kc::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.kc.c-blue::before{background:var(--accent)}.kc.c-green::before{background:var(--green)}.kc.c-orange::before{background:var(--orange)}.kc.c-red::before{background:var(--red)}.kc.c-purple::before{background:var(--purple)}.kc.c-cyan::before{background:var(--cyan)}.kc.c-pink::before{background:#ec4899}.kc.c-lime::before{background:#84cc16}.kc.c-amber::before{background:#f59e0b}.kc.c-teal::before{background:#14b8a6}
+.kl{font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:.7px;font-weight:700}
+.kv{font-size:22px;font-weight:700;margin-top:3px;font-family:var(--m);letter-spacing:-.8px}
+.ks{font-size:10px;color:var(--t3);margin-top:1px}
+.kt{display:inline-flex;font-size:9px;font-weight:700;margin-top:2px;padding:1px 6px;border-radius:6px}
+.kt.u{color:var(--green);background:var(--gg)}.kt.d{color:var(--red);background:var(--rg)}.kt.f{color:var(--t3);background:var(--s2)}
+.kc.bounce-warn{border-color:var(--red)!important}
+.bw-tag{display:inline-flex;padding:1px 6px;border-radius:4px;font-size:8px;font-weight:700;background:var(--rg);color:var(--red);margin-left:4px;text-transform:uppercase;letter-spacing:.3px}
+
+/* Chart */
+.chart-s{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:14px 18px;margin-bottom:14px}
+.ch-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.ch-t{font-size:12px;font-weight:600}
+.ch-tabs{display:flex;gap:2px}
+.ch-tab{padding:3px 10px;border-radius:4px;font-size:10px;font-weight:600;cursor:pointer;border:none;background:transparent;color:var(--t3);font-family:var(--f);transition:all .15s}
+.ch-tab.on{background:var(--ag);color:var(--accent)}.ch-tab:hover:not(.on){color:var(--t2)}
+.ch-wrap{height:170px;position:relative}
+
+/* Table */
+.tbl-s{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:14px}
+.tbl-hdr{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--border)}
+.tbl-t{font-size:12px;font-weight:600}.tbl-c{font-size:10px;color:var(--t3)}
+table{width:100%;border-collapse:collapse}
+thead{background:var(--s2)}
+th{padding:7px 8px;font-size:8px;color:var(--t3);text-transform:uppercase;letter-spacing:.5px;font-weight:700;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:8px 8px;font-size:11px;border-bottom:1px solid rgba(35,47,74,.4);vertical-align:middle}
+tr.clickable{cursor:pointer;transition:background .1s}tr.clickable:hover td{background:rgba(59,130,246,.04)}tr.selected td{background:rgba(59,130,246,.08)!important}
+.sn{font-weight:600;font-size:11px}.sm{font-size:9px;color:var(--t3);margin-top:1px}
+.pb{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:4px;font-size:9px;font-weight:600}
+.pb.eb{background:rgba(59,130,246,.08);color:#60a5fa}.pb.hr{background:rgba(239,68,68,.08);color:#f87171}.pb.am{background:rgba(168,85,247,.08);color:#c084fc}
+.sd{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:3px}
+.sd.active{background:var(--green);box-shadow:0 0 4px rgba(34,197,94,.35)}.sd.paused{background:var(--orange)}.sd.completed{background:var(--accent)}.sd.draft{background:var(--t3)}
+.st{font-size:10px;font-weight:600}
+.mv{font-family:var(--m);font-size:10px;font-weight:500}.mc{color:var(--t3);font-size:9px}
+.ptag{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:10px;font-size:8px;font-weight:700;letter-spacing:.2px}
+.ptag.high{background:var(--gg);color:var(--green)}.ptag.mid{background:var(--og);color:var(--orange)}.ptag.low{background:var(--rg);color:var(--red)}
+.ttag{display:inline-flex;padding:2px 6px;border-radius:4px;font-size:8px;font-weight:600;background:var(--s3);color:var(--t2)}
+.spark{display:inline-block;vertical-align:middle}
+.age{font-family:var(--m);font-size:10px;color:var(--t2)}.age-s{color:var(--orange)}
+.enr{font-family:var(--m);font-size:10px}.enr-p{color:var(--green)}.enr-z{color:var(--t3)}
+.owner{font-size:9px;color:var(--t2)}
+.dd{display:flex;gap:2px;align-items:center}.dot{width:5px;height:5px;border-radius:50%;background:var(--green)}.dc{font-size:9px;color:var(--t2);margin-left:2px}
+.ab{padding:3px 8px;border-radius:4px;font-size:8px;font-weight:700;cursor:pointer;border:1px solid;font-family:var(--f);transition:all .15s;text-transform:uppercase;letter-spacing:.2px;background:transparent}
+.ab.pause{border-color:var(--orange);color:var(--orange)}.ab.resume{border-color:var(--green);color:var(--green)}.ab.ext{border-color:var(--purple);color:var(--purple)}.ab.launch{border-color:var(--accent);color:var(--accent)}
+.bp-danger{color:var(--red)!important;font-weight:700}.bp-warn{color:var(--orange)!important}
+
+/* Reply hover tooltip */
+.reply-cell{position:relative;cursor:default}
+.reply-tip{display:none;position:absolute;top:100%;left:0;z-index:50;background:var(--s2);border:1px solid var(--border);border-radius:var(--rs);padding:8px 10px;min-width:180px;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.reply-cell:hover .reply-tip{display:block}
+.rt-row{display:flex;justify-content:space-between;align-items:center;padding:2px 0;font-size:10px}
+.rt-label{color:var(--t2)}.rt-val{font-family:var(--m);font-weight:600}
+.rt-bar{height:3px;border-radius:2px;margin-top:2px;margin-bottom:4px}
+
+/* Sequence capacity mini bar in table */
+.cap-mini{display:flex;align-items:center;gap:4px}
+.cap-mini-bar{width:40px;height:4px;background:var(--s3);border-radius:2px;overflow:hidden}
+.cap-mini-fill{height:100%;border-radius:2px}
+.cap-mini-text{font-size:9px;font-family:var(--m);color:var(--t3)}
+
+/* Capacity section */
+.cap-s{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.cap-h{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;cursor:pointer;transition:background .15s}.cap-h:hover{background:var(--s2)}
+.cap-sum{display:flex;align-items:center;gap:18px}
+.cap-t{font-size:12px;font-weight:600}
+.cap-q{display:flex;gap:14px}
+.cap-st{display:flex;flex-direction:column;align-items:center}
+.cap-sv{font-family:var(--m);font-size:14px;font-weight:700}
+.cap-sl{font-size:8px;color:var(--t3);text-transform:uppercase;letter-spacing:.4px;font-weight:600}
+.cap-bw{width:160px;height:6px;background:var(--s3);border-radius:3px;overflow:hidden}
+.cap-bf{height:100%;border-radius:3px}
+.xp{color:var(--t3);font-size:14px;transition:transform .3s}.xp.open{transform:rotate(180deg)}
+.cap-d{max-height:0;overflow:hidden;transition:max-height .4s;border-top:1px solid var(--border)}.cap-d.open{max-height:500px}
+.cap-di{padding:10px 14px}
+.dr{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid rgba(35,47,74,.3)}.dr:last-child{border-bottom:none}
+.dn{font-size:11px;width:160px;font-family:var(--m);color:var(--t2)}.dp{font-size:9px;color:var(--t3);width:75px}
+.dbw{flex:1;height:4px;background:var(--s3);border-radius:2px;overflow:hidden}.dbf{height:100%;border-radius:2px}
+.ds{font-size:10px;color:var(--t3);width:80px;text-align:right;font-family:var(--m)}
+
+/* Panel */
+.panel-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.4);z-index:90;opacity:0;pointer-events:none;transition:opacity .25s}.panel-overlay.open{opacity:1;pointer-events:all}
+.panel{position:fixed;top:0;right:0;bottom:0;width:520px;background:var(--s1);border-left:1px solid var(--border);z-index:100;transform:translateX(100%);transition:transform .3s ease;overflow-y:auto;display:flex;flex-direction:column}.panel.open{transform:translateX(0)}
+.panel-head{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;background:var(--s2);position:sticky;top:0;z-index:2}
+.panel-close{background:none;border:none;color:var(--t3);font-size:20px;cursor:pointer;padding:4px 8px;border-radius:4px}.panel-close:hover{background:var(--s3);color:var(--t1)}
+.panel-title{font-size:15px;font-weight:700}
+.panel-sub{font-size:10px;color:var(--t3);margin-top:2px}
+.panel-status{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:12px;font-size:9px;font-weight:700;text-transform:uppercase}
+.panel-status.active{background:var(--gg);color:var(--green)}.panel-status.paused{background:var(--og);color:var(--orange)}.panel-status.completed{background:var(--ag);color:var(--accent)}.panel-status.draft{background:var(--s3);color:var(--t3)}
+.panel-body{padding:14px 18px;flex:1}
+.psec{margin-bottom:16px}
+.psec-t{font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:.7px;font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:6px}.psec-t::after{content:'';flex:1;height:1px;background:var(--border)}
+.p-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.p-stat{background:var(--s2);border-radius:var(--rs);padding:8px 10px;text-align:center}
+.p-stat-v{font-family:var(--m);font-size:15px;font-weight:700}
+.p-stat-l{font-size:8px;color:var(--t3);text-transform:uppercase;letter-spacing:.4px;margin-top:2px}
+/* Capacity in panel */
+.p-cap{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.p-cap-item{background:var(--s2);border-radius:var(--rs);padding:6px 8px;text-align:center}
+.p-cap-v{font-family:var(--m);font-size:13px;font-weight:700}
+.p-cap-l{font-size:8px;color:var(--t3);text-transform:uppercase;margin-top:1px}
+.p-cap-bar{height:5px;background:var(--s3);border-radius:3px;overflow:hidden;margin-top:6px}
+.p-cap-fill{height:100%;border-radius:3px}
+.step-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(35,47,74,.3)}.step-row:last-child{border-bottom:none}
+.step-num{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0}
+.step-num.email{background:var(--ag);color:var(--accent)}.step-num.linkedin{background:var(--pg);color:var(--purple)}.step-num.call{background:var(--og);color:var(--orange)}
+.step-info{flex:1}.step-name{font-size:11px;font-weight:600}.step-meta{font-size:9px;color:var(--t3)}.step-rr{font-size:9px;color:var(--green);font-family:var(--m);font-weight:600}
+.step-bar-wrap{width:80px;height:5px;background:var(--s3);border-radius:3px;overflow:hidden}
+.step-bar{height:100%;border-radius:3px}
+.step-stats{text-align:right;min-width:50px}.step-stats-v{font-family:var(--m);font-size:11px;font-weight:600}.step-stats-l{font-size:8px;color:var(--t3)}
+.step-connector{width:2px;height:8px;background:var(--border);margin-left:10px}
+.rb-row{display:flex;align-items:center;gap:8px;margin-bottom:5px}.rb-label{font-size:10px;color:var(--t2);width:80px}.rb-bar-wrap{flex:1;height:5px;background:var(--s3);border-radius:3px;overflow:hidden}.rb-bar{height:100%;border-radius:3px}.rb-val{font-size:10px;font-family:var(--m);color:var(--t2);width:50px;text-align:right}
+.cq-row{display:flex;gap:3px;height:7px;border-radius:4px;overflow:hidden;margin-top:4px}.cq-seg{height:100%}
+.li-split{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.li-card{background:var(--s2);border-radius:var(--rs);padding:6px 8px;text-align:center}
+.li-card-v{font-family:var(--m);font-size:13px;font-weight:700}.li-card-l{font-size:8px;color:var(--t3);text-transform:uppercase;margin-top:1px}.li-card-s{font-size:8px;color:var(--t3);margin-top:2px}
+.mb-row{background:var(--s2);border-radius:var(--rs);padding:8px 10px;margin-bottom:5px}
+.mb-head{display:flex;align-items:center;justify-content:space-between}
+.mb-email{font-family:var(--m);font-size:10px;font-weight:500}
+.mb-status{font-size:8px;font-weight:700;padding:2px 7px;border-radius:10px}
+.mb-status.healthy{background:var(--gg);color:var(--green)}.mb-status.warning{background:var(--og);color:var(--orange)}.mb-status.warming{background:var(--cg);color:var(--cyan)}
+.mb-details{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;margin-top:6px;padding-top:6px;border-top:1px solid var(--border)}
+.mb-d{display:flex;justify-content:space-between}.mb-d-l{font-size:9px;color:var(--t3)}.mb-d-v{font-size:9px;font-family:var(--m);font-weight:500}
+.link-email-dash{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:var(--accent);cursor:pointer;margin-top:6px;font-weight:600;text-decoration:none}
+.link-email-dash:hover{text-decoration:underline}
+.panel-actions{padding:12px 18px;border-top:1px solid var(--border);background:var(--s2);display:flex;gap:8px;position:sticky;bottom:0}
+.pa-btn{flex:1;padding:7px;border-radius:var(--rs);font-family:var(--f);font-size:10px;font-weight:700;cursor:pointer;border:none;transition:all .15s;text-transform:uppercase;letter-spacing:.3px}
+.pa-pause{background:var(--og);color:var(--orange)}.pa-resume{background:var(--gg);color:var(--green)}.pa-edit{background:var(--s3);color:var(--t2)}.pa-ext{background:var(--pg);color:var(--purple)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.kc,.chart-s,.tbl-s,.cap-s,.alert-bar{animation:fadeUp .35s ease forwards;opacity:0}
+.alert-bar{animation-delay:.05s}.chart-s{animation-delay:.2s}.tbl-s{animation-delay:.24s}.cap-s{animation-delay:.28s}
+@media(max-width:1200px){.kpi-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:768px){.main{padding:12px}.kpi-grid{grid-template-columns:repeat(2,1fr)}.panel{width:100%}}
+</style>
+</head>
+<body>
+<header class="hdr">
+  <div class="hdr-l"><div class="logo">SC</div><div><h1>Sequence Management</h1><div class="sub">Sourcing Control Tower — Unified across EmailBison, Heyreach & Amplemarket</div></div></div>
+  <div class="hdr-r"><span class="sync-tag"><span class="sync-dot"></span> Last synced: 8 min ago</span><button class="btn btn-g">Export</button><button class="btn btn-p">+ New Sequence</button></div>
+</header>
+<div class="panel-overlay" id="overlay" onclick="closePanel()"></div>
+<div class="panel" id="panel"></div>
+<main class="main">
+  <div class="alert-bar" id="alertBar"></div>
+  <div class="frow">
+    <div class="fg"><span class="fl">Date</span><button class="fp" onclick="sf(this)">Last 30d</button><button class="fp on" onclick="sf(this)">Last 7d</button><button class="fp" onclick="sf(this)">Today</button></div>
+    <div class="fg"><span class="fl">Platform</span><button class="fp on-g" data-plat="all" onclick="setPF(this)">All</button><button class="fp" data-plat="EmailBison" onclick="setPF(this)">EmailBison</button><button class="fp" data-plat="Heyreach" onclick="setPF(this)">Heyreach</button><button class="fp" data-plat="Amplemarket" onclick="setPF(this)">Amplemarket</button></div>
+    <div class="fg"><span class="fl">Status</span><button class="fp on-g" data-stat="all" onclick="setSF(this)">All</button><button class="fp" data-stat="active" onclick="setSF(this)">Active</button><button class="fp" data-stat="paused" onclick="setSF(this)">Paused</button><button class="fp" data-stat="completed" onclick="setSF(this)">Completed</button></div>
+    <div class="fg"><span class="fl">Performance</span><button class="fp on-g" data-perf="all" onclick="setPerf(this)">All</button><button class="fp" data-perf="A" onclick="setPerf(this)">A</button><button class="fp" data-perf="B" onclick="setPerf(this)">B</button><button class="fp" data-perf="C" onclick="setPerf(this)">C</button><button class="fp" data-perf="D" onclick="setPerf(this)">D</button></div>
+  </div>
+  <div class="kpi-grid" id="kpiGrid"></div>
+  <div class="chart-s">
+    <div class="ch-hdr"><div class="ch-t">Daily Volume</div><div class="ch-tabs"><button class="ch-tab on" onclick="swTab(this)">Email</button><button class="ch-tab" onclick="swTab(this)">LinkedIn</button><button class="ch-tab" onclick="swTab(this)">Combined</button></div></div>
+    <div class="ch-wrap"><canvas id="vc"></canvas></div>
+  </div>
+  <div class="tbl-s">
+    <div class="tbl-hdr"><div><span class="tbl-t">Sequences</span><span class="tbl-c" id="tblCount"></span></div></div>
+    <div style="overflow-x:auto">
+    <table><thead><tr>
+      <th>Sequence</th><th>Platform</th><th>Status</th><th>Health</th><th>Thesis</th>
+      <th>Sent</th><th>Replies</th><th>Interest</th><th>Bounce</th><th>Meetings</th>
+      <th>Capacity</th><th>Enrolled/wk</th><th>7d Trend</th><th>Age</th><th>Owner</th><th>Actions</th>
+    </tr></thead><tbody id="stbl"></tbody></table>
+    </div>
+  </div>
+  <div class="cap-s">
+    <div class="cap-h" onclick="togCap()">
+      <div class="cap-sum"><span class="cap-t">Sending Capacity</span>
+        <div class="cap-q"><div class="cap-st"><span class="cap-sv" style="color:var(--green)">1,850</span><span class="cap-sl">Daily Limit</span></div><div class="cap-st"><span class="cap-sv" style="color:var(--accent)">1,247</span><span class="cap-sl">Sent Today</span></div><div class="cap-st"><span class="cap-sv" style="color:var(--orange)">603</span><span class="cap-sl">Remaining</span></div></div>
+        <div class="cap-bw"><div class="cap-bf" style="width:67.4%;background:linear-gradient(90deg,var(--green),var(--orange))"></div></div>
+      </div>
+      <span class="xp" id="expI">&#9662;</span>
+    </div>
+    <div class="cap-d" id="capD"><div class="cap-di" id="domR"></div></div>
+  </div>
+</main>
+<script>
+const seqs=[
+  {id:0,name:"PE Fund Outreach — Wave 12",c:312,st:"Feb 12",p:"EmailBison",pc:"eb",s:"active",sent:1842,rp:"7.98%",rn:147,ip:"2.06%",in2:38,bp:"1.19%",bn:22,mtg:3,dom:2,enr:28,spark:[120,135,128,142,155,138,148],age:30,owner:"Akash",thesis:"PE / Growth Equity",unsub:2,
+    cap:{limit:400,load:310,queued:45,mbCount:2,mbWarmup:0},
+    replyBreakdown:{interested:38,notNow:42,wrongPerson:35,referral:5,tooEarly:12,unsubscribe:2,other:13},contactQuality:{valid:68,invalid:12,risky:20},
+    liMetrics:null,stepDays:[0,3,7,14,21],
+    steps:[{n:"Email 1 — Cold Intro",t:"email",total:312,active:45,completed:267,replied:28},{n:"Email 2 — Follow-up",t:"email",total:267,active:62,completed:205,replied:48},{n:"LinkedIn Connect",t:"linkedin",total:205,active:38,completed:167,replied:22},{n:"Email 3 — Case Study",t:"email",total:167,active:52,completed:115,replied:35},{n:"Call Task",t:"call",total:115,active:28,completed:87,replied:14}],
+    mailboxes:[{email:"alex@outreach-em1.co",limit:200,sent:155,bounce:1.1,spam:0.2,inbox:94.2,warmup:"Complete",status:"healthy"},{email:"team@outreach-em2.co",limit:200,sent:155,bounce:1.3,spam:0.4,inbox:91.8,warmup:"Complete",status:"healthy"}]},
+  {id:1,name:"Strategic Acquirers — Tech",c:189,st:"Feb 28",p:"Heyreach",pc:"hr",s:"active",sent:956,rp:"10.67%",rn:102,ip:"3.83%",in2:29,bp:"0.42%",bn:4,mtg:2,dom:1,enr:15,spark:[60,72,68,85,92,88,96],age:14,owner:"Henry",thesis:"Strategic M&A",unsub:0,
+    cap:{limit:40,load:22,queued:12,mbCount:1,mbWarmup:0},
+    replyBreakdown:{interested:29,notNow:32,wrongPerson:18,referral:3,tooEarly:8,unsubscribe:0,other:12},contactQuality:{valid:82,invalid:5,risky:13},
+    liMetrics:{connSent:391,connAccepted:81,msgSent:82,msgReplies:35,inmailSent:112,inmailReplies:4},stepDays:[0,1,3,5,10],
+    steps:[{n:"Profile View",t:"linkedin",total:189,active:12,completed:177,replied:0},{n:"Connection Request",t:"linkedin",total:177,active:28,completed:149,replied:0},{n:"Message 1 — Intro",t:"linkedin",total:149,active:35,completed:114,replied:52},{n:"Message 2 — Follow-up",t:"linkedin",total:114,active:22,completed:92,replied:30},{n:"InMail",t:"linkedin",total:92,active:18,completed:74,replied:20}],
+    mailboxes:[{email:"josh-li@emergence.com",limit:40,sent:22,bounce:0,spam:0,inbox:100,warmup:"N/A",status:"healthy",isLinkedIn:true,connections:28,pending:12}]},
+  {id:2,name:"Family Office — Q1 Push",c:478,st:"Jan 15",p:"EmailBison",pc:"eb",s:"paused",sent:2105,rp:"7.98%",rn:168,ip:"1.95%",in2:41,bp:"1.47%",bn:31,mtg:1,dom:2,enr:0,spark:[180,165,142,130,118,105,0],age:58,owner:"Alex",thesis:"Family Office / LP",unsub:5,
+    cap:{limit:400,load:0,queued:0,mbCount:2,mbWarmup:0},
+    replyBreakdown:{interested:41,notNow:52,wrongPerson:45,referral:2,tooEarly:8,unsubscribe:5,other:15},contactQuality:{valid:55,invalid:22,risky:23},
+    liMetrics:null,stepDays:[0,3,7,14],
+    steps:[{n:"Email 1 — Cold Intro",t:"email",total:478,active:0,completed:478,replied:42},{n:"Email 2 — Follow-up",t:"email",total:436,active:0,completed:436,replied:55},{n:"LinkedIn Connect",t:"linkedin",total:381,active:0,completed:381,replied:28},{n:"Email 3 — Value Prop",t:"email",total:353,active:0,completed:353,replied:43}],
+    mailboxes:[{email:"outreach@outreach-em1.co",limit:200,sent:0,bounce:1.5,spam:0.6,inbox:88.4,warmup:"Complete",status:"warning"},{email:"fund@outreach-em2.co",limit:200,sent:0,bounce:1.4,spam:0.3,inbox:90.1,warmup:"Complete",status:"warning"}]},
+  {id:3,name:"LP Re-engagement — Dormant",c:95,st:"Mar 3",p:"Heyreach",pc:"hr",s:"active",sent:412,rp:"14.81%",rn:61,ip:"4.37%",in2:18,bp:"0.24%",bn:1,mtg:1,dom:1,enr:12,spark:[28,35,42,48,55,62,70],age:11,owner:"Nolan",thesis:"Family Office / LP",unsub:0,
+    cap:{limit:40,load:18,queued:8,mbCount:1,mbWarmup:0},
+    replyBreakdown:{interested:18,notNow:22,wrongPerson:8,referral:2,tooEarly:5,unsubscribe:0,other:6},contactQuality:{valid:88,invalid:3,risky:9},
+    liMetrics:{connSent:120,connAccepted:45,msgSent:48,msgReplies:22,inmailSent:30,inmailReplies:8},stepDays:[0,1,3,7],
+    steps:[{n:"Profile View",t:"linkedin",total:95,active:5,completed:90,replied:0},{n:"Connection Request",t:"linkedin",total:90,active:8,completed:82,replied:0},{n:"Message 1 — Re-intro",t:"linkedin",total:82,active:12,completed:70,replied:35},{n:"Message 2 — Meeting Ask",t:"linkedin",total:70,active:10,completed:60,replied:26}],
+    mailboxes:[{email:"nolan-li@emergence.com",limit:40,sent:18,bounce:0,spam:0,inbox:100,warmup:"N/A",status:"healthy",isLinkedIn:true,connections:22,pending:8}]},
+  {id:4,name:"Sector Scan — Healthcare",c:210,st:"Mar 1",p:"EmailBison",pc:"eb",s:"active",sent:678,rp:"6.49%",rn:44,ip:"1.62%",in2:11,bp:"1.18%",bn:8,mtg:0,dom:2,enr:18,spark:[55,52,48,45,42,40,38],age:13,owner:"Akash",thesis:"Healthcare",unsub:1,
+    cap:{limit:350,load:160,queued:22,mbCount:2,mbWarmup:0},
+    replyBreakdown:{interested:11,notNow:15,wrongPerson:12,referral:0,tooEarly:3,unsubscribe:1,other:2},contactQuality:{valid:61,invalid:18,risky:21},
+    liMetrics:null,stepDays:[0,3,7],
+    steps:[{n:"Email 1 — Sector Intro",t:"email",total:210,active:42,completed:168,replied:12},{n:"Email 2 — Follow-up",t:"email",total:168,active:38,completed:130,replied:18},{n:"Email 3 — Research Share",t:"email",total:130,active:32,completed:98,replied:14}],
+    mailboxes:[{email:"deals@reach-fund.io",limit:175,sent:88,bounce:1.2,spam:0.3,inbox:92.5,warmup:"Complete",status:"healthy"},{email:"scan@outreach-em1.co",limit:175,sent:72,bounce:1.1,spam:0.2,inbox:93.8,warmup:"Complete",status:"healthy"}]},
+  {id:5,name:"Industrials — Mid-Market",c:640,st:"Dec 10",p:"EmailBison",pc:"eb",s:"completed",sent:3208,rp:"9%",rn:288,ip:"2.25%",in2:72,bp:"0.5%",bn:16,mtg:4,dom:1,enr:0,spark:[200,195,180,160,140,100,0],age:94,owner:"Henry",thesis:"Industrials",unsub:3,
+    cap:{limit:200,load:0,queued:0,mbCount:1,mbWarmup:0},
+    replyBreakdown:{interested:72,notNow:88,wrongPerson:62,referral:8,tooEarly:22,unsubscribe:3,other:33},contactQuality:{valid:72,invalid:10,risky:18},
+    liMetrics:null,stepDays:[0,3,7,14],
+    steps:[{n:"Email 1 — Cold Intro",t:"email",total:640,active:0,completed:640,replied:85},{n:"Email 2 — Follow-up",t:"email",total:555,active:0,completed:555,replied:92},{n:"LinkedIn Connect",t:"linkedin",total:463,active:0,completed:463,replied:48},{n:"Email 3 — Last Touch",t:"email",total:415,active:0,completed:415,replied:63}],
+    mailboxes:[{email:"ind@outreach-em2.co",limit:200,sent:0,bounce:0.5,spam:0.1,inbox:96.2,warmup:"Complete",status:"healthy"}]},
+  {id:6,name:"Growth Equity — SaaS Targets",c:245,st:"Mar 5",p:"Amplemarket",pc:"am",s:"active",sent:2134,rp:"8.4%",rn:179,ip:"2.8%",in2:60,bp:"0.75%",bn:16,mtg:5,dom:3,enr:35,spark:[180,195,210,225,240,255,268],age:9,owner:"Akash",thesis:"Vertical SaaS",unsub:0,
+    cap:{limit:350,load:245,queued:62,mbCount:3,mbWarmup:0},
+    replyBreakdown:{interested:60,notNow:48,wrongPerson:32,referral:6,tooEarly:15,unsubscribe:0,other:18},contactQuality:{valid:78,invalid:8,risky:14},
+    liMetrics:null,stepDays:[0,2,5,10,15],
+    steps:[{n:"Email 1 — Personalized Intro",t:"email",total:245,active:18,completed:227,replied:42},{n:"LinkedIn Connect",t:"linkedin",total:227,active:25,completed:202,replied:28},{n:"Email 2 — Case Study",t:"email",total:202,active:32,completed:170,replied:45},{n:"Call Task",t:"call",total:170,active:22,completed:148,replied:18},{n:"Email 3 — Break-up",t:"email",total:148,active:38,completed:110,replied:46}],
+    mailboxes:[{email:"saas@am-outbound1.com",limit:120,sent:95,bounce:0.7,spam:0.1,inbox:95.8,warmup:"Complete",status:"healthy"},{email:"growth@am-outbound1.com",limit:120,sent:82,bounce:0.8,spam:0.2,inbox:94.1,warmup:"Complete",status:"healthy"},{email:"eq@am-outbound2.com",limit:110,sent:68,bounce:0.6,spam:0.1,inbox:96.5,warmup:"Complete",status:"healthy"}]},
+  {id:7,name:"Infra & DevTools — Outbound",c:178,st:"Mar 1",p:"Amplemarket",pc:"am",s:"active",sent:1512,rp:"6.9%",rn:104,ip:"1.9%",in2:29,bp:"0.4%",bn:6,mtg:2,dom:2,enr:22,spark:[140,148,155,160,155,162,170],age:13,owner:"Henry",thesis:"Infrastructure",unsub:0,
+    cap:{limit:230,load:143,queued:35,mbCount:2,mbWarmup:0},
+    replyBreakdown:{interested:29,notNow:35,wrongPerson:22,referral:3,tooEarly:6,unsubscribe:0,other:9},contactQuality:{valid:75,invalid:10,risky:15},
+    liMetrics:null,stepDays:[0,2,5,10],
+    steps:[{n:"Email 1 — Tech Angle",t:"email",total:178,active:22,completed:156,replied:25},{n:"Email 2 — Follow-up",t:"email",total:156,active:28,completed:128,replied:32},{n:"LinkedIn Voice Note",t:"linkedin",total:128,active:18,completed:110,replied:18},{n:"Email 3 — Closing",t:"email",total:110,active:25,completed:85,replied:29}],
+    mailboxes:[{email:"infra@am-outbound2.com",limit:120,sent:78,bounce:0.4,spam:0.1,inbox:97.2,warmup:"Complete",status:"healthy"},{email:"dev@am-outbound1.com",limit:110,sent:65,bounce:0.3,spam:0.0,inbox:98.1,warmup:"Complete",status:"healthy"}]},
+  {id:8,name:"Operating Partners Network",c:154,st:null,p:"Heyreach",pc:"hr",s:"draft",sent:0,rp:"0%",rn:0,ip:"0%",in2:0,bp:"0%",bn:0,mtg:0,dom:0,enr:0,spark:[0,0,0,0,0,0,0],age:0,owner:"Nolan",thesis:"Operating Partners",unsub:0,
+    cap:{limit:0,load:0,queued:0,mbCount:0,mbWarmup:0},
+    replyBreakdown:{interested:0,notNow:0,wrongPerson:0,referral:0,tooEarly:0,unsubscribe:0,other:0},contactQuality:{valid:0,invalid:0,risky:0},
+    liMetrics:null,stepDays:[0,1,3],
+    steps:[{n:"Connection Request",t:"linkedin",total:154,active:0,completed:0,replied:0},{n:"Message 1 — Intro",t:"linkedin",total:0,active:0,completed:0,replied:0},{n:"Message 2 — Follow-up",t:"linkedin",total:0,active:0,completed:0,replied:0}],
+    mailboxes:[]},
+];
+
+let aPlat='all',aStat='all',aPerf='all',selId=null;
+
+// Health score: 40% reply, 25% interest, 20% bounce(penalty), 15% meeting
+function healthScore(s){
+  if(s.s==='draft'||s.sent<50)return{score:0,grade:'--',label:'Too early',c:''};
+  const rr=parseFloat(s.rp)||0,ir=parseFloat(s.ip)||0,br=parseFloat(s.bp)||0;
+  const mr=s.c>0?(s.mtg/s.c*100):0;
+  const rScore=Math.min(rr/15*100,100);
+  const iScore=Math.min(ir/5*100,100);
+  const bScore=Math.max(0,(3-br)/3*100);
+  const mScore=Math.min(mr/2*100,100);
+  const sc=Math.round(rScore*.4+iScore*.25+bScore*.2+mScore*.15);
+  if(sc>=85)return{score:sc,grade:'A',label:'Scale',c:'high'};
+  if(sc>=70)return{score:sc,grade:'B',label:'Healthy',c:'mid'};
+  if(sc>=55)return{score:sc,grade:'C',label:'Review',c:'low'};
+  return{score:sc,grade:'D',label:'Pause',c:'low'};
+}
+function spk(d){if(!d||d.every(v=>v===0))return'<span style="color:var(--t3);font-size:9px">--</span>';const mx=Math.max(...d),mn=Math.min(...d),rg=mx-mn||1,w=48,h=14,pd=2;const pts=d.map((v,i)=>`${pd+(i/(d.length-1))*(w-2*pd)},${pd+(1-(v-mn)/rg)*(h-2*pd)}`).join(' ');const col=d[d.length-1]>d[0]?'#22c55e':d[d.length-1]<d[0]?'#ef4444':'#94a3b8';const lp=pts.split(' ').pop().split(',');return`<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${lp[0]}" cy="${lp[1]}" r="1.5" fill="${col}"/></svg>`;}
+
+// Alerts
+function renderAlerts(){
+  const alerts=[];
+  seqs.forEach(s=>{
+    if(s.s==='draft')return;
+    const br=parseFloat(s.bp)||0;
+    if(br>=3)alerts.push({t:1,msg:`${s.name}: bounce rate at ${s.bp}`,val:s.bp,action:'Pause sequence',seq:s.id});
+    else if(br>=2)alerts.push({t:1,msg:`${s.name}: bounce rate approaching critical (${s.bp})`,val:s.bp,action:'Investigate',seq:s.id});
+    const h=healthScore(s);
+    if(h.grade==='D')alerts.push({t:2,msg:`${s.name}: health score ${h.score} (Grade D)`,val:h.score+'/100',action:'Review',seq:s.id});
+    if(s.cap&&s.cap.limit>0){const rem=s.cap.limit-s.cap.load;if(rem<=0)alerts.push({t:3,msg:`${s.name}: at full capacity`,val:`${s.cap.load}/${s.cap.limit}`,action:'Scale mailboxes',seq:s.id});}
+    s.mailboxes.forEach(mb=>{if(mb.bounce>=2)alerts.push({t:1,msg:`Mailbox ${mb.email}: bounce ${mb.bounce}%`,val:mb.bounce+'%',action:'Open Email Dashboard',seq:s.id});});
+  });
+  alerts.sort((a,b)=>a.t-b.t);
+  document.getElementById('alertBar').innerHTML=alerts.length?alerts.map(a=>`<div class="alert-item t${a.t}" onclick="openPanel(${a.seq})"><span class="alert-tier">${a.t===1?'Critical':a.t===2?'Warning':'Info'}</span><span class="alert-msg">${a.msg}</span><span class="alert-val">${a.val}</span><span class="alert-action">${a.action}</span><span class="alert-dismiss" onclick="event.stopPropagation();this.parentElement.remove()">x</span></div>`).join(''):'';
+}
+
+function renderKPIs(){
+  const f=seqs.filter(s=>aPlat==='all'||s.p===aPlat);
+  const ts=f.reduce((a,s)=>a+s.sent,0);const tr=f.reduce((a,s)=>a+s.rn,0);
+  const ti=f.reduce((a,s)=>a+s.in2,0);const tb=f.reduce((a,s)=>a+s.bn,0);
+  const tm=f.reduce((a,s)=>a+s.mtg,0);const te=f.reduce((a,s)=>a+s.enr,0);
+  const tu=f.reduce((a,s)=>a+(s.unsub||0),0);
+  const ac=f.filter(s=>s.s==='active').length;const pc=f.filter(s=>s.s==='paused').length;const tc=f.length;
+  const rr=ts>0?(tr/ts*100).toFixed(1):0;const ir=ts>0?(ti/ts*100).toFixed(1):0;
+  const br=ts>0?(tb/ts*100).toFixed(2):0;const brW=parseFloat(br)>=1.5;
+  const costM=tm>0?Math.round(2578/tm):0;const pl=aPlat==='all'?'all platforms':aPlat;
+  const kpis=[
+    {l:"Total Sent",v:ts.toLocaleString(),s:`from ${pl}`,tr:"u",tv:"+8.2%",c:"c-blue"},
+    {l:"Replies",v:tr.toLocaleString(),s:`${rr}% rate from ${ts.toLocaleString()} sent`,tr:"u",tv:"+1.2%",c:"c-green"},
+    {l:"Interested",v:ti.toLocaleString(),s:`${ir}% rate from ${tr.toLocaleString()} replies`,tr:"f",tv:"-- flat",c:"c-orange"},
+    {l:"Bounced",v:tb.toLocaleString(),s:`${br}% from ${ts.toLocaleString()} sent`,tr:brW?"d":"u",tv:brW?"ABOVE 1.5%":"healthy",c:"c-red",warn:brW},
+    {l:"Meetings Booked",v:tm.toString(),s:`from ${pl}`,tr:"u",tv:"+3",c:"c-purple"},
+    {l:"Sequences",v:`${ac} active`,s:`${pc} paused / ${tc} total`,tr:"f",tv:"--",c:"c-teal"},
+    {l:"New Leads Added",v:te.toString(),s:"enrolled this period",tr:"u",tv:"+12%",c:"c-cyan"},
+    {l:"Unsubscribed",v:tu.toString(),s:`${ts>0?(tu/ts*100).toFixed(2):0}% rate`,tr:tu>10?"d":"u",tv:tu>10?"monitor":"low",c:"c-amber"},
+    {l:"LI Reply Rate",v:f.filter(s=>s.p==='Heyreach'&&s.s!=='draft').length>0?(f.filter(s=>s.p==='Heyreach'&&s.s!=='draft').reduce((a,s)=>a+(parseFloat(s.rp)||0),0)/f.filter(s=>s.p==='Heyreach'&&s.s!=='draft').length).toFixed(1)+"%":"--",s:"LinkedIn sequences",tr:"u",tv:"+2.1%",c:"c-lime"},
+    {l:"Cost / Meeting",v:tm>0?"$"+costM:"--",s:"est. across platforms",tr:tm>0?"d":"f",tv:tm>0?"$85 less":"--",c:"c-pink"},
+  ];
+  document.getElementById('kpiGrid').innerHTML=kpis.map(k=>`<div class="kc ${k.c}${k.warn?' bounce-warn':''}"><div class="kl">${k.l}${k.warn?'<span class="bw-tag">Warning</span>':''}</div><div class="kv">${k.v}</div><div class="ks">${k.s}</div><div class="kt ${k.tr==='u'?'u':k.tr==='d'?'d':'f'}">${k.tv}</div></div>`).join('');
+}
+
+function renderTable(){
+  const filtered=seqs.filter(s=>{
+    if(aPlat!=='all'&&s.p!==aPlat)return false;
+    if(aStat!=='all'&&s.s!==aStat)return false;
+    if(aPerf!=='all'){const h=healthScore(s);if(h.grade!==aPerf)return false;}
+    return true;
+  });
+  document.getElementById('tblCount').textContent=` \u00b7 ${filtered.length} of ${seqs.length} sequences`;
+  document.getElementById('stbl').innerHTML=filtered.map(s=>{
+    const sl=s.s.charAt(0).toUpperCase()+s.s.slice(1);
+    const h=healthScore(s);const sel=selId===s.id?'selected':'';
+    const ac=s.age>60?'age-s':'';const ec=s.enr>0?'enr-p':'enr-z';
+    const isAM=s.p==='Amplemarket';
+    const bpVal=parseFloat(s.bp)||0;const bpCls=bpVal>=2?'bp-danger':bpVal>=1.2?'bp-warn':'';
+    let actBtn='';
+    if(s.s==='active'&&isAM)actBtn='<button class="ab ext" onclick="event.stopPropagation();window.open(\'https://app.amplemarket.com\',\'_blank\')">Open AM</button>';
+    else if(s.s==='active')actBtn=`<button class="ab pause" onclick="event.stopPropagation();toggleStatus(${s.id})">Pause</button>`;
+    else if(s.s==='paused'&&isAM)actBtn='<button class="ab ext" onclick="event.stopPropagation();window.open(\'https://app.amplemarket.com\',\'_blank\')">Open AM</button>';
+    else if(s.s==='paused')actBtn=`<button class="ab resume" onclick="event.stopPropagation();toggleStatus(${s.id})">Resume</button>`;
+    else if(s.s==='draft')actBtn=`<button class="ab launch" onclick="event.stopPropagation();toggleStatus(${s.id})">Launch</button>`;
+    // Reply hover tooltip
+    const rb=s.replyBreakdown;const rbt=rb.interested+rb.notNow+rb.wrongPerson+rb.referral+rb.tooEarly+rb.unsubscribe+rb.other;
+    const tipRows=rbt>0?[
+      {l:'Interested',v:rb.interested,c:'var(--green)'},{l:'Not interested',v:rb.notNow,c:'var(--t3)'},
+      {l:'Wrong contact',v:rb.wrongPerson,c:'var(--orange)'},{l:'Referral',v:rb.referral,c:'var(--cyan)'},
+      {l:'Too early',v:rb.tooEarly,c:'var(--accent)'},{l:'Unsubscribe',v:rb.unsubscribe,c:'var(--red)'},
+      {l:'Other',v:rb.other,c:'var(--t3)'}
+    ].filter(r=>r.v>0).map(r=>`<div class="rt-row"><span class="rt-label">${r.l}</span><span class="rt-val">${r.v}</span></div><div class="rt-bar" style="width:${(r.v/rbt*100).toFixed(0)}%;background:${r.c}"></div>`).join(''):'';
+    // Capacity mini bar
+    const capPct=s.cap&&s.cap.limit>0?Math.round(s.cap.load/s.cap.limit*100):0;
+    const capCol=capPct>85?'var(--red)':capPct>60?'var(--orange)':'var(--green)';
+    const capHTML=s.cap&&s.cap.limit>0?`<div class="cap-mini"><div class="cap-mini-bar"><div class="cap-mini-fill" style="width:${capPct}%;background:${capCol}"></div></div><span class="cap-mini-text">${s.cap.load}/${s.cap.limit}</span></div>`:'<span style="color:var(--t3)">--</span>';
+    // Health display
+    const hHTML=h.grade!=='--'?`<span class="ptag ${h.c}" title="Score: ${h.score}/100">${h.grade} (${h.score})</span>`:'<span style="color:var(--t3)">--</span>';
+
+    return`<tr class="clickable ${sel}" onclick="openPanel(${s.id})">
+      <td><div class="sn">${s.name}</div><div class="sm">${s.c} contacts${s.st?' \u00b7 '+s.st:''}</div></td>
+      <td><span class="pb ${s.pc}">${s.p==='EmailBison'?'\u{1f4e7}':s.p==='Heyreach'?'\u{1f517}':'\u26a1'} ${s.p}</span></td>
+      <td><span class="sd ${s.s}"></span><span class="st">${sl}</span></td>
+      <td>${hHTML}</td>
+      <td><span class="ttag">${s.thesis}</span></td>
+      <td><span class="mv">${s.sent.toLocaleString()}</span></td>
+      <td class="reply-cell"><span class="mv">${s.rp}</span> <span class="mc">(${s.rn})</span>${tipRows?`<div class="reply-tip">${tipRows}</div>`:''}</td>
+      <td><span class="mv">${s.ip}</span> <span class="mc">(${s.in2})</span></td>
+      <td><span class="mv ${bpCls}">${s.bp}</span> <span class="mc">(${s.bn})</span></td>
+      <td>${s.mtg>0?`<span class="mv" style="color:var(--purple)">${s.mtg}</span>`:'<span style="color:var(--t3)">--</span>'}</td>
+      <td>${capHTML}</td>
+      <td><span class="enr ${ec}">${s.enr>0?'+'+s.enr:'--'}</span></td>
+      <td>${spk(s.spark)}</td>
+      <td><span class="age ${ac}">${s.age>0?s.age+'d':'--'}</span></td>
+      <td><span class="owner">${s.owner}</span></td>
+      <td><span onclick="event.stopPropagation()">${actBtn}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function toggleStatus(id){const s=seqs.find(x=>x.id===id);if(s.s==='active'){s.s='paused';s.enr=0;s.cap.load=0;}else if(s.s==='paused'||s.s==='draft'){s.s='active';}renderAlerts();renderKPIs();renderTable();if(selId===id)openPanel(id);}
+
+function openPanel(id){
+  selId=id;const s=seqs.find(x=>x.id===id);const panel=document.getElementById('panel');
+  const sl=s.s.charAt(0).toUpperCase()+s.s.slice(1);const h=healthScore(s);
+  const totalLeads=s.c;const inProgress=s.steps.reduce((a,st)=>a+st.active,0);const completed=s.steps[s.steps.length-1]?.completed||0;
+  const isAM=s.p==='Amplemarket';const isHR=s.p==='Heyreach';
+
+  // Capacity section
+  const capRem=s.cap.limit-s.cap.load;const capPct=s.cap.limit>0?Math.round(s.cap.load/s.cap.limit*100):0;
+  const capCol=capPct>85?'var(--red)':capPct>60?'var(--orange)':'var(--green)';
+  const capSection=s.cap.limit>0?`<div class="psec"><div class="psec-t">Sequence Capacity</div>
+    <div class="p-cap">
+      <div class="p-cap-item"><div class="p-cap-v" style="color:var(--green)">${s.cap.limit}/day</div><div class="p-cap-l">Total Capacity</div></div>
+      <div class="p-cap-item"><div class="p-cap-v" style="color:var(--accent)">${s.cap.load}/day</div><div class="p-cap-l">Current Load</div></div>
+      <div class="p-cap-item"><div class="p-cap-v" style="color:${capCol}">${capRem}/day</div><div class="p-cap-l">Remaining</div></div>
+    </div>
+    <div class="p-cap-bar"><div class="p-cap-fill" style="width:${capPct}%;background:${capCol}"></div></div>
+    <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--t3);margin-top:4px"><span>${s.cap.queued} queued contacts</span><span>${s.cap.mbCount} mailboxes (${s.cap.mbWarmup} warming)</span></div>
+  </div>`:'';
+
+  // Steps with day schedule and reply rate
+  let stepsHTML=s.steps.map((st,i)=>{
+    const pct=s.c>0?((st.completed/s.c)*100).toFixed(0):0;
+    const barColor=st.t==='email'?'var(--accent)':st.t==='linkedin'?'var(--purple)':'var(--orange)';
+    const replyRate=st.completed>0?((st.replied/st.completed)*100).toFixed(1):0;
+    const dayLabel=s.stepDays&&s.stepDays[i]!==undefined?`Day ${s.stepDays[i]}`:'';
+    return`${i>0?'<div class="step-connector"></div>':''}
+    <div class="step-row"><div class="step-num ${st.t}">${i+1}</div><div class="step-info"><div class="step-name">${st.n}</div><div class="step-meta">${dayLabel} \u00b7 ${st.active} active \u00b7 ${st.completed} completed \u00b7 ${st.replied} replied</div>${st.replied>0?`<div class="step-rr">${replyRate}% reply rate at this step</div>`:''}</div><div class="step-bar-wrap"><div class="step-bar" style="width:${pct}%;background:${barColor}"></div></div><div class="step-stats"><div class="step-stats-v">${pct}%</div><div class="step-stats-l">${st.completed}/${s.c}</div></div></div>`;
+  }).join('');
+
+  // Reply breakdown (expanded categories per spec)
+  const rb=s.replyBreakdown;const rbTotal=rb.interested+rb.notNow+rb.wrongPerson+rb.referral+rb.tooEarly+rb.unsubscribe+rb.other;
+  let rbHTML='<div style="color:var(--t3);font-size:10px">No replies yet</div>';
+  if(rbTotal>0){
+    rbHTML=[
+      {l:'Interested',v:rb.interested,c:'var(--green)'},
+      {l:'Not interested',v:rb.notNow,c:'var(--t3)'},
+      {l:'Wrong contact',v:rb.wrongPerson,c:'var(--orange)'},
+      {l:'Referral',v:rb.referral,c:'var(--cyan)'},
+      {l:'Too early',v:rb.tooEarly,c:'var(--accent)'},
+      {l:'Unsubscribe',v:rb.unsubscribe,c:'var(--red)'},
+      {l:'Other',v:rb.other,c:'var(--t3)'}
+    ].filter(r=>r.v>0).map(r=>`<div class="rb-row"><span class="rb-label">${r.l}</span><div class="rb-bar-wrap"><div class="rb-bar" style="width:${(r.v/rbTotal*100).toFixed(0)}%;background:${r.c}"></div></div><span class="rb-val">${r.v} (${(r.v/rbTotal*100).toFixed(0)}%)</span></div>`).join('');
+  }
+
+  // Contact quality
+  const cq=s.contactQuality;const cqT=cq.valid+cq.invalid+cq.risky;
+  let cqHTML='<div style="color:var(--t3);font-size:10px">No data</div>';
+  if(cqT>0){
+    cqHTML=`<div style="display:flex;justify-content:space-between;font-size:10px;margin-bottom:4px"><span style="color:var(--green)">${cq.valid}% valid</span><span style="color:var(--orange)">${cq.risky}% risky</span><span style="color:var(--red)">${cq.invalid}% invalid</span></div><div class="cq-row"><div class="cq-seg" style="width:${cq.valid}%;background:var(--green)"></div><div class="cq-seg" style="width:${cq.risky}%;background:var(--orange)"></div><div class="cq-seg" style="width:${cq.invalid}%;background:var(--red)"></div></div>`;
+  }
+
+  // LinkedIn breakdown (Heyreach only)
+  let liHTML='';
+  if(isHR&&s.liMetrics){const lm=s.liMetrics;liHTML=`<div class="psec"><div class="psec-t">LinkedIn Breakdown</div><div class="li-split"><div class="li-card"><div class="li-card-v" style="color:var(--green)">${lm.connAccepted}</div><div class="li-card-l">Connections</div><div class="li-card-s">from ${lm.connSent} sent</div></div><div class="li-card"><div class="li-card-v" style="color:var(--accent)">${lm.msgReplies}</div><div class="li-card-l">Msg Replies</div><div class="li-card-s">from ${lm.msgSent} sent</div></div><div class="li-card"><div class="li-card-v" style="color:var(--purple)">${lm.inmailReplies}</div><div class="li-card-l">InMail Replies</div><div class="li-card-s">from ${lm.inmailSent} sent</div></div></div></div>`;}
+
+  // Mailboxes
+  let mbHTML=s.mailboxes.length?s.mailboxes.map(mb=>{
+    if(mb.isLinkedIn){return`<div class="mb-row"><div class="mb-head"><span class="mb-email">${mb.email}</span><span class="mb-status ${mb.status}">${mb.status}</span></div><div class="mb-details"><div class="mb-d"><span class="mb-d-l">Daily Limit</span><span class="mb-d-v">${mb.limit} actions</span></div><div class="mb-d"><span class="mb-d-l">Sent Today</span><span class="mb-d-v">${mb.sent}</span></div><div class="mb-d"><span class="mb-d-l">Connections</span><span class="mb-d-v">${mb.connections}</span></div><div class="mb-d"><span class="mb-d-l">Pending</span><span class="mb-d-v">${mb.pending}</span></div></div></div>`;}
+    const rem=mb.limit-mb.sent;
+    return`<div class="mb-row"><div class="mb-head"><span class="mb-email">${mb.email}</span><span class="mb-status ${mb.status}">${mb.status}</span></div><div class="mb-details"><div class="mb-d"><span class="mb-d-l">Capacity</span><span class="mb-d-v">${mb.sent}/${mb.limit} (${rem} left)</span></div><div class="mb-d"><span class="mb-d-l">Bounce</span><span class="mb-d-v" style="color:${mb.bounce>1.2?'var(--orange)':'var(--green)'}">${mb.bounce}%</span></div><div class="mb-d"><span class="mb-d-l">Spam</span><span class="mb-d-v">${mb.spam}%</span></div><div class="mb-d"><span class="mb-d-l">Inbox</span><span class="mb-d-v" style="color:${mb.inbox>93?'var(--green)':'var(--orange)'}">${mb.inbox}%</span></div><div class="mb-d"><span class="mb-d-l">Warmup</span><span class="mb-d-v">${mb.warmup}</span></div><div class="mb-d"><span class="mb-d-l">Health</span><span class="mb-d-v" style="color:${mb.status==='healthy'?'var(--green)':'var(--orange)'}">${mb.status}</span></div></div></div>`;
+  }).join(''):'<div style="color:var(--t3);font-size:10px;padding:6px 0">No mailboxes assigned</div>';
+
+  // Actions
+  let actionBtns;
+  if(isAM){actionBtns=`<button class="pa-btn pa-ext" onclick="window.open('https://app.amplemarket.com','_blank')">Open in Amplemarket</button><button class="pa-btn pa-edit">Edit</button>`;}
+  else if(s.s==='active'){actionBtns=`<button class="pa-btn pa-pause" onclick="toggleStatus(${s.id})">Pause</button><button class="pa-btn pa-edit">Edit</button>`;}
+  else if(s.s==='paused'){actionBtns=`<button class="pa-btn pa-resume" onclick="toggleStatus(${s.id})">Resume</button><button class="pa-btn pa-edit">Edit</button>`;}
+  else if(s.s==='draft'){actionBtns=`<button class="pa-btn pa-resume" onclick="toggleStatus(${s.id})">Launch</button><button class="pa-btn pa-edit">Edit</button>`;}
+  else{actionBtns=`<button class="pa-btn pa-edit">View Details</button>`;}
+
+  panel.innerHTML=`
+    <div class="panel-head"><div>
+      <div class="panel-title">${s.name}</div>
+      <div class="panel-sub">${s.c} contacts \u00b7 ${s.p} \u00b7 ${s.owner} \u00b7 ${s.st||'Not launched'}</div>
+      <div style="display:flex;gap:5px;margin-top:5px;align-items:center;flex-wrap:wrap">
+        <div class="panel-status ${s.s}"><span class="sd ${s.s}"></span>${sl}</div>
+        ${h.grade!=='--'?`<span class="ptag ${h.c}">${h.grade} (${h.score})</span>`:''}
+        <span class="ttag">${s.thesis}</span>
+      </div>
+    </div><button class="panel-close" onclick="closePanel()">\u2715</button></div>
+    <div class="panel-body">
+      <div class="psec"><div class="psec-t">Overview</div>
+        <div class="p-stats">
+          <div class="p-stat"><div class="p-stat-v">${totalLeads}</div><div class="p-stat-l">Total Leads</div></div>
+          <div class="p-stat"><div class="p-stat-v" style="color:var(--accent)">${inProgress}</div><div class="p-stat-l">In Progress</div></div>
+          <div class="p-stat"><div class="p-stat-v" style="color:var(--green)">${completed}</div><div class="p-stat-l">Finished</div></div>
+        </div>
+      </div>
+      ${capSection}
+      <div class="psec"><div class="psec-t">Reply Breakdown (${rbTotal})</div>${rbHTML}</div>
+      <div class="psec"><div class="psec-t">Contact Quality</div>${cqHTML}</div>
+      ${liHTML}
+      <div class="psec"><div class="psec-t">Sequence Steps</div>${stepsHTML}</div>
+      <div class="psec"><div class="psec-t">${isHR?'LinkedIn Senders':'Mailboxes'} (${s.mailboxes.length})</div>${mbHTML}
+        <a class="link-email-dash" onclick="alert('Opens Email Deliverability Dashboard')">Open in Email Dashboard &rarr;</a>
+      </div>
+    </div>
+    <div class="panel-actions">${actionBtns}</div>`;
+  panel.classList.add('open');document.getElementById('overlay').classList.add('open');renderTable();
+}
+function closePanel(){selId=null;document.getElementById('panel').classList.remove('open');document.getElementById('overlay').classList.remove('open');renderTable();}
+
+function setPF(el){el.parentElement.querySelectorAll('.fp').forEach(p=>{p.classList.remove('on-g','on')});el.classList.add('on-g');aPlat=el.dataset.plat;renderAlerts();renderKPIs();renderTable();}
+function setSF(el){el.parentElement.querySelectorAll('.fp').forEach(p=>{p.classList.remove('on-g','on')});el.classList.add('on-g');aStat=el.dataset.stat;renderTable();}
+function setPerf(el){el.parentElement.querySelectorAll('.fp').forEach(p=>{p.classList.remove('on-g','on')});el.classList.add('on-g');aPerf=el.dataset.perf;renderTable();}
+function sf(el){el.parentElement.querySelectorAll('.fp').forEach(p=>p.classList.remove('on'));el.classList.add('on');}
+function swTab(el){el.parentElement.querySelectorAll('.ch-tab').forEach(t=>t.classList.remove('on'));el.classList.add('on');}
+
+const doms=[{n:"outreach-em1.co",l:400,u:312,p:"EmailBison"},{n:"outreach-em2.co",l:400,u:287,p:"EmailBison"},{n:"reach-fund.io",l:350,u:198,p:"EmailBison"},{n:"am-outbound1.com",l:350,u:245,p:"Amplemarket"},{n:"am-outbound2.com",l:350,u:205,p:"Amplemarket"}];
+function renderD(){document.getElementById('domR').innerHTML=doms.map(d=>{const p=((d.u/d.l)*100).toFixed(0);const c=p>85?'var(--red)':p>60?'var(--orange)':'var(--green)';return`<div class="dr"><span class="dn">${d.n}</span><span class="dp">${d.p}</span><div class="dbw"><div class="dbf" style="width:${p}%;background:${c}"></div></div><span class="ds">${d.u}/${d.l}</span></div>`;}).join('');}
+function togCap(){document.getElementById('capD').classList.toggle('open');document.getElementById('expI').classList.toggle('open');}
+
+function initC(){new Chart(document.getElementById('vc').getContext('2d'),{type:'bar',data:{labels:['Mar 6','Mar 7','Mar 8','Mar 9','Mar 10','Mar 11','Mar 12','Mar 13','Mar 14','Mar 15','Mar 16','Mar 17','Mar 18','Mar 19','Mar 20'],datasets:[{label:'Sent',data:[310,155,140,128,175,168,135,185,170,178,165,142,156,148,125],backgroundColor:'rgba(59,130,246,.6)',borderRadius:2,order:3},{label:'Bounced',data:[4,3,2,3,2,1,3,2,2,1,3,2,1,2,1],backgroundColor:'rgba(239,68,68,.6)',borderRadius:2,order:2},{label:'Spam',data:[2,1,1,0,1,0,1,0,1,1,0,1,0,1,0],backgroundColor:'rgba(245,158,11,.6)',borderRadius:2,order:1},{label:'Scheduled',data:[0,0,0,0,0,0,0,0,0,0,0,45,52,48,38],backgroundColor:'rgba(6,182,212,.25)',borderRadius:2,order:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',align:'end',labels:{boxWidth:8,padding:12,color:'#94a3b8',font:{family:"'DM Sans'",size:9}}}},scales:{x:{stacked:true,grid:{display:false},ticks:{color:'#5e6e8a',font:{size:9}}},y:{stacked:true,grid:{color:'rgba(35,47,74,.4)'},ticks:{color:'#5e6e8a',font:{size:9}},beginAtZero:true}}}});}
+
+setInterval(()=>{const m=Math.floor(Math.random()*25)+5;document.querySelector('.sync-tag').innerHTML=`<span class="sync-dot"></span> Last synced: ${m} min ago`;},60000);
+
+renderAlerts();renderKPIs();renderTable();renderD();initC();
+</script>
+</body>
+</html>
